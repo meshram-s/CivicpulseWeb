@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -68,6 +68,7 @@ const PORTAL_META: Record<
 export const LoginPage: React.FC<{ portal: Portal }> = ({ portal }) => {
   const meta = PORTAL_META[portal];
   const navigate = useNavigate();
+  const from = (useLocation().state as { from?: string } | null)?.from;
   const { setSession, pushToast } = useAuthStore();
   const [serverError, setServerError] = useState<string | null>(null);
   const [otpMode, setOtpMode] = useState(false);
@@ -94,7 +95,7 @@ export const LoginPage: React.FC<{ portal: Portal }> = ({ portal }) => {
       });
       setSession(res.data.user, res.data.accessToken);
       pushToast(`Welcome back, ${res.data.user.name}`, 'success');
-      navigate(ROLE_HOME_PATH[res.data.user.role] || '/', { replace: true });
+      navigate(from?.startsWith('/citizen') && res.data.user.role === 'CITIZEN' ? from : ROLE_HOME_PATH[res.data.user.role] || '/', { replace: true });
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Unable to sign in. Please retry.');
     }
@@ -126,7 +127,7 @@ export const LoginPage: React.FC<{ portal: Portal }> = ({ portal }) => {
         body: JSON.stringify({ identifier: otpIdentifier, code: otpCode, portal }),
       });
       setSession(res.data.user, res.data.accessToken);
-      navigate(ROLE_HOME_PATH[res.data.user.role] || '/', { replace: true });
+      navigate(from?.startsWith('/citizen') && res.data.user.role === 'CITIZEN' ? from : ROLE_HOME_PATH[res.data.user.role] || '/', { replace: true });
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Invalid OTP code');
     } finally {
@@ -232,7 +233,7 @@ export const LoginPage: React.FC<{ portal: Portal }> = ({ portal }) => {
           >
             {otpMode ? 'Use password instead' : 'Sign in with OTP (mock)'}
           </button>
-          <Link to="/register" className="font-medium text-primary hover:underline">
+          <Link to="/register" state={{ from }} className="font-medium text-primary hover:underline">
             Create citizen account
           </Link>
         </div>
