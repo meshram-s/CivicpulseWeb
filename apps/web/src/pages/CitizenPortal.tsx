@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -37,10 +37,15 @@ export const CitizenHomePage: React.FC = () => {
       (await apiFetch<TicketDTO[]>(`/reports/mine${statusFilter ? `?status=${statusFilter}` : ''}`)).data,
   });
 
+  const [here, setHere] = useState<[number, number]>([19.088, 72.841]); // fallback if GPS is unavailable
+  useEffect(() => {
+    navigator.geolocation?.getCurrentPosition((pos) => setHere([pos.coords.latitude, pos.coords.longitude]));
+  }, []);
+
   const { data: nearby } = useQuery({
-    queryKey: ['geo-nearby-home'],
+    queryKey: ['geo-nearby-home', here],
     queryFn: async () =>
-      (await apiFetch<Array<{ id: string; ticketNo: string; title: string; lat: number; lng: number; severityLabel: string; reportCount: number }>>('/geo/nearby?lat=19.088&lng=72.841&radiusM=1500')).data,
+      (await apiFetch<Array<{ id: string; ticketNo: string; title: string; lat: number; lng: number; severityLabel: string; reportCount: number }>>(`/geo/nearby?lat=${here[0]}&lng=${here[1]}&radiusM=1500`)).data,
   });
 
   const nav: NavItem[] = [
@@ -66,7 +71,7 @@ export const CitizenHomePage: React.FC = () => {
 
         <section className="space-y-2">
           <h3 className="text-sm font-bold">{t('nearbyIssues')}</h3>
-          <MapView height="240px" markers={nearby || []} onMarkerClick={(id) => navigate(`/citizen/tickets/${id}`)} />
+          <MapView key={here.join()} center={here} height="240px" markers={nearby || []} onMarkerClick={(id) => navigate(`/citizen/tickets/${id}`)} />
         </section>
 
         <section className="space-y-3">
@@ -127,20 +132,26 @@ export const CitizenReportFlow: React.FC = () => {
   const [photos, setPhotos] = useState<File[]>([]);
   const [lat, setLat] = useState(19.0885);
   const [lng, setLng] = useState(72.841);
-  const [address, setAddress] = useState('JP Road near St. Xavier School, Andheri West');
+  const [address, setAddress] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<Category>(Category.ROADS_PWD);
   const [suggestedNote, setSuggestedNote] = useState<string | null>(null);
   const [rainfallFlag, setRainfallFlag] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const captureGps = () => {
+  const [pinSet, setPinSet] = useState(false);
+  const movedByHand = useRef(false);
+
+  const captureGps = (auto = false) => {
     if (!navigator.geolocation) {
       pushToast('GPS not supported on this device; drag the map pin manually.', 'warning');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        // A slow automatic fix must not override a pin the user already placed
+        if (auto && movedByHand.current) return;
+        setPinSet(true);
         setLat(Number(pos.coords.latitude.toFixed(6)));
         setLng(Number(pos.coords.longitude.toFixed(6)));
         pushToast('GPS coordinates captured', 'success');
@@ -148,6 +159,17 @@ export const CitizenReportFlow: React.FC = () => {
       () => pushToast('Location permission denied — drag the pin to adjust.', 'warning'),
       { enableHighAccuracy: true, timeout: 8000 },
     );
+  };
+
+  useEffect(() => {
+    if (step === 2 && !pinSet) captureGps(true);
+  }, [step]);
+
+  const requirePin = () => {
+    if (pinSet) return true;
+    pushToast('Set the location first: tap the map or use GPS.', 'warning');
+    setStep(2);
+    return false;
   };
 
   // Auto-suggest category from EN/HI/MR text
@@ -179,7 +201,7 @@ export const CitizenReportFlow: React.FC = () => {
           Array<{ id: string; ticketNo: string; title: string; distanceM: number; reportCount: number }>
         >(`/geo/nearby?lat=${lat}&lng=${lng}&radiusM=120&category=${category}`)
       ).data,
-    enabled: step >= 2,
+    enabled: step >= 2 && pinSet,
   });
 
   const supportMutation = useMutation({
@@ -197,6 +219,7 @@ export const CitizenReportFlow: React.FC = () => {
   });
 
   const handleSubmit = async () => {
+    if (!requirePin()) return;
     if (description.trim().length < 5) {
       pushToast('Please describe the issue (at least 5 characters).', 'warning');
       setStep(2);
@@ -210,7 +233,8 @@ export const CitizenReportFlow: React.FC = () => {
       form.append('category', category);
       form.append('lat', String(lat));
       form.append('lng', String(lng));
-      form.append('address', address.trim());
+      // The API needs at least 3 characters, so fall back to the coordinates
+      form.append('address', address.trim().length >= 3 ? address.trim() : `Pinned location (${lat}, ${lng})`);
       form.append('rainfallFlag', String(rainfallFlag));
 
       const res = await apiFetch<{ ticketId: string; ticketNo: string; merged: boolean }>('/reports', {
@@ -271,7 +295,7 @@ export const CitizenReportFlow: React.FC = () => {
             <>
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold">Pin exact location</h2>
-                <Button variant="secondary" size="sm" onClick={captureGps}>
+                <Button variant="secondary" size="sm" onClick={() => { movedByHand.current = false; captureGps(); }}>
                   <LocateFixed className="h-4 w-4" /> Use GPS
                 </Button>
               </div>
@@ -279,11 +303,13 @@ export const CitizenReportFlow: React.FC = () => {
                 height="260px"
                 draggablePin={[lat, lng]}
                 onPinChange={(newLat, newLng) => {
+                  movedByHand.current = true;
+                  setPinSet(true);
                   setLat(newLat);
                   setLng(newLng);
                 }}
               />
-              <p className="text-[11px] text-slate-500">Lat {lat}, Lng {lng} — drag pin or tap map to refine.</p>
+              <p className="text-[11px] text-slate-500">{pinSet ? `Lat ${lat}, Lng ${lng}. Drag the pin or tap the map to adjust.` : 'Location not set. Use GPS or tap the map where the issue is.'}</p>
 
               <div>
                 <label className="mb-1 block text-xs font-medium">Address / Landmark</label>
@@ -352,7 +378,7 @@ export const CitizenReportFlow: React.FC = () => {
 
               <div className="flex justify-between pt-2">
                 <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>
-                <Button size="lg" onClick={() => setStep(3)}>Next: Review</Button>
+                <Button size="lg" onClick={() => requirePin() && setStep(3)}>Next: Review</Button>
               </div>
             </>
           )}
@@ -362,7 +388,7 @@ export const CitizenReportFlow: React.FC = () => {
               <h2 className="text-base font-bold">Review &amp; Submit</h2>
               <div className="space-y-2 rounded-lg bg-slate-50 p-4 text-sm dark:bg-slate-900/60">
                 <p><strong>Category:</strong> {CATEGORY_LABELS[category]}</p>
-                <p><strong>Location:</strong> {address} ({lat}, {lng})</p>
+                <p><strong>Location:</strong> {address || 'No landmark'} {pinSet ? `(${lat}, ${lng})` : '(location not set)'}</p>
                 <p><strong>Description:</strong> {description || '—'}</p>
                 <p><strong>Photos attached:</strong> {photos.length}</p>
               </div>
