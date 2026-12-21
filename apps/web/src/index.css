@@ -1,0 +1,44 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cp-primary: #1d4ed8;
+  --cp-primary-dark: #1e3a8a;
+  --cp-primary-light: #dbeafe;
+  --cp-accent: #0ea5e9;
+  --cp-bg: #f8fafc;
+  --cp-surface: #ffffff;
+}
+
+.dark {
+  --cp-bg: #0f172a;
+  --cp-surface: #1e293b;
+}
+
+body {
+  background-color: var(--cp-bg);
+  font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+.leaflet-container {
+  font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#334155"/>
+  <rect x="0" y="210" width="640" height="150" fill="#475569"/>
+  <ellipse cx="320" cy="275" rx="140" ry="44" fill="#1E293B"/>
+  <ellipse cx="320" cy="275" rx="108" ry="30" fill="#0F172A"/>
+  <path d="M240 272c25-18 115-18 160 2" stroke="#64748B" stroke-width="3" fill="none" stroke-dasharray="8 6"/>
+  <rect x="20" y="20" width="160" height="36" rx="8" fill="#DC2626"/>
+  <text x="100" y="44" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-weight="700" font-size="16">BEFORE REPAIR</text>
+  <text x="320" y="130" text-anchor="middle" fill="#CBD5E1" font-family="Inter, sans-serif" font-size="20">Geofenced Field Capture (Demo)</text>
+</svg>
