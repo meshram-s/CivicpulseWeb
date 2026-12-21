@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Portal, PORTAL_LOGIN_PATH, Role } from '@civicpulse/types';
 import { useAuthStore } from '../stores/authStore';
 
@@ -12,6 +12,8 @@ interface RoleGuardProps {
 export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, loginPortal, children }) => {
   const { user, accessToken, pushToast } = useAuthStore();
 
+  const { pathname } = useLocation();
+
   const isAuthorized = Boolean(accessToken && user && allowedRoles.includes(user.role));
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, loginPortal,
   }, [isAuthorized, accessToken, user, pushToast]);
 
   if (!isAuthorized) {
-    return <Navigate to={PORTAL_LOGIN_PATH[loginPortal]} replace />;
+    return <Navigate to={PORTAL_LOGIN_PATH[loginPortal]} replace state={{ from: pathname }} />;
   }
 
   return <>{children}</>;
